@@ -109,8 +109,9 @@ public:
                 ros_odom_frame_, ros_child_frame_,
                 tf2::TimePointZero);
             } catch (const tf2::TransformException & ex) {
-              RCLCPP_INFO(
-                this->get_logger(), "Could not transform %s to %s: %s",
+              auto& clk = *this->get_clock();
+              RCLCPP_INFO_THROTTLE(this->get_logger(), clk,
+                1000, "Could not transform %s to %s: %s",
                 ros_child_frame_.c_str(), ros_odom_frame_.c_str(), ex.what());
               return;
             }
