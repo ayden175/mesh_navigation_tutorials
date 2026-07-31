@@ -19,10 +19,10 @@ move_base_flex:
     project_path_onto_mesh: false
 
     controllers: ['mesh_controller']
-    mesh_controller:
-      type: 'mesh_controller/MeshController'
-      ang_vel_factor: 7.0
-      lin_vel_factor: 1.0
+    # mesh_controller:
+    #   type: 'mesh_controller/MeshController'
+    #   ang_vel_factor: 7.0
+    #   lin_vel_factor: 1.0
 
     controller_patience: 2.0
     controller_max_retries: 4
@@ -77,18 +77,18 @@ move_base_flex:
         type: 'mesh_layers/AvgCombinationLayer'
         # The `inputs` parameter determines which layers are processed by this layer.
         # If a layer does not process inputs, this parameter can be omitted
-        inputs: ['height_diff', 'border', 'roughness']
+        inputs: ['height_diff', 'border']
 
       static_inflation:
         type: 'mesh_layers/InflationLayer'
         inputs: ['static_combination']
         combination_weight: 1.0
-        inflation_radius: 1.5 # outer ring
-        inscribed_radius: 0.4 # inner ring
+        inflation_radius: 0.2 # outer ring
+        inscribed_radius: 0.1 # inner ring
         lethal_value: .inf
         inscribed_value: 1.0
         repulsive_field: false
-        cost_scaling_factor: 2.0
+        cost_scaling_factor: 3.0
 
       obstacle:
         type: 'mesh_layers/ObstacleLayer'
@@ -126,3 +126,60 @@ move_base_flex:
 
       # debug/development function: enable this to log the update times of changing layers to a csv file
       enable_layer_timer: false
+
+    mesh_controller:
+      # The type parameter tells MeshNav which plugin to load as the controller
+      type: 'mesh_mppi/DiffDriveMPC'
+      # If the MeshMap's cost at the position of the robot is at or above this value the controller considers this as a collision.
+      map_cost_limit: 1.0
+      projection_tolerance: 0.5
+      
+      # Parameters for progress checking
+      progress_check:
+        # Minimum distance (meter) the robot has to travel in the progress check timeframe
+        translation_threshold: 0.25
+        # The percentage cost reduction the robot has to achieve to be considered progressing
+        # The cost used here is NOT the MeshMap's cost! This uses the cost predicted by the cost function
+        # for the optimized control signal sequence.
+        cost_reduction_threshold: 0.25
+        # The timeframe (seconds) used for the progress check.
+        # The robot is considered stuck if none of the criteria are fulfilled in the specified timeframe
+        timeframe: 5.0
+
+      # Parameters for the kinematic model
+      kinematics:
+        # Velocity limits
+        linear_velocity_max: 1.0
+        linear_velocity_min: -0.25
+        angular_velocity_max: 1.0
+        # Acceleration limits
+        linear_acceleration_max: 3.0
+        linear_acceleration_min: -3.0
+        angular_acceleration_max: 9.0
+
+      # Parameters of the MPPI optimizer
+      optimizer:
+        # The number of time steps to predict the robots trajectory into the future
+        prediction_steps: 56
+        # The number of trajectories to predict per controller iteration. The frequency is determined by move_base_flex's 'controller_frequency' parameter.
+        prediction_samples: 1000
+        # The standard deviations used to sample the control signals. The number of control signals depends on the kinematic model.
+        stddev:
+          # Linear Velocity standard deviation in m/s
+          - 0.2
+          # Angular Velocity standard deviation in rad/s
+          - 0.4
+        # The temperature of the controller
+        temperature: 2.0
+        # The control cost of the controller
+        gamma: 0.015
+
+      # Cost function related parameters
+      cost:
+        # Cross-Track-Error punishes deviation from the reference path
+        xte_weight: 5.0
+        # Map costs punishes higher costs in the MeshMap's layered costmap
+        map_weight: 5.0
+        # Goal costs incentivises the controller to make progress towards the goal
+        goal_weight: 10.0
+        heading_weight: 0.0
