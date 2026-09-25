@@ -64,12 +64,14 @@ public:
     this->declare_parameter("ros_parent_frame", "map");
     this->declare_parameter("ros_child_frame", "base_footprint");
     this->declare_parameter("ros_odom_frame", "odom");
+    this->declare_parameter("vertical_offset", 0.0);
 
     gz_parent_frame_ = this->get_parameter("gz_parent_frame").as_string();
     gz_child_frame_ = this->get_parameter("gz_child_frame").as_string();
     ros_parent_frame_ = this->get_parameter("ros_parent_frame").as_string();
     ros_child_frame_ = this->get_parameter("ros_child_frame").as_string();
     ros_odom_frame_ = this->get_parameter("ros_odom_frame").as_string();
+    vertical_offset_ = this->get_parameter("vertical_offset").as_double();
     skip_odom_frame_ = (ros_odom_frame_ != "");
 
     // Initialize the transform broadcaster
@@ -131,6 +133,9 @@ public:
             tf2::Transform Tom_tf = Tbm_tf * Tbo_tf.inverse();
             tf2::toMsg(Tom_tf, Tom.transform);
 
+            // Apply vertical offset
+            Tom.transform.translation.z += vertical_offset_;
+
             // send T odom -> map as correction of odom only
 
             tf_broadcaster_->sendTransform(Tom);
@@ -138,6 +143,7 @@ public:
             // if odom doesnt exist, send T base -> map
             Tbm.header.frame_id = ros_parent_frame_;
             Tbm.child_frame_id = ros_child_frame_;
+            Tbm.transform.translation.z += vertical_offset_;
             tf_broadcaster_->sendTransform(Tbm);
           }
         }
@@ -150,6 +156,7 @@ public:
   std::string gz_child_frame_;
   std::string ros_parent_frame_;
   std::string ros_child_frame_;
+  double vertical_offset_;
 
   // frame to skip
   std::string ros_odom_frame_;
