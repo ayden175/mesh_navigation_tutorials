@@ -130,20 +130,30 @@ public:
             tf2::Transform Tbo_tf;
             tf2::fromMsg(Tbo.transform, Tbo_tf);
 
-            tf2::Transform Tom_tf = Tbm_tf * Tbo_tf.inverse();
-            tf2::toMsg(Tom_tf, Tom.transform);
+            // Apply the vertical offset in the robot's local frame, not in the
+            // map frame, so a tilted robot is not shifted through the ground.
+            tf2::Transform offset_tf(
+              tf2::Quaternion(0.0, 0.0, 0.0, 1.0),
+              tf2::Vector3(0.0, 0.0, vertical_offset_));
 
-            // Apply vertical offset
-            Tom.transform.translation.z += vertical_offset_;
+            tf2::Transform Tom_tf = Tbm_tf * offset_tf * Tbo_tf.inverse();
+            tf2::toMsg(Tom_tf, Tom.transform);
 
             // send T odom -> map as correction of odom only
 
             tf_broadcaster_->sendTransform(Tom);
           } else {
             // if odom doesnt exist, send T base -> map
+            tf2::Transform Tbm_tf;
+            tf2::fromMsg(Tbm.transform, Tbm_tf);
+            tf2::Transform offset_tf(
+              tf2::Quaternion(0.0, 0.0, 0.0, 1.0),
+              tf2::Vector3(0.0, 0.0, vertical_offset_));
+            Tbm_tf = Tbm_tf * offset_tf;
+
             Tbm.header.frame_id = ros_parent_frame_;
             Tbm.child_frame_id = ros_child_frame_;
-            Tbm.transform.translation.z += vertical_offset_;
+            tf2::toMsg(Tbm_tf, Tbm.transform);
             tf_broadcaster_->sendTransform(Tbm);
           }
         }
